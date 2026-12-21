@@ -151,8 +151,22 @@ function model() {
   return { ...s, ym, cats, spent, income, left, tx };
 }
 
-function names() { return (server?.categories || []).map(c => c.name).filter(n => n !== 'No category').filter(Boolean); }
-function catNames() { const n = names(); return n.length ? n : DEFAULT_CATS; }
+// Categories in the sheet's order. Each keeps its own colour: the one set in the app, else one from the palette by its place
+const GRAY = '#9C8F94';
+function catList() {
+  const list = (server?.categories || []).filter(c => c.name && c.name !== 'No category');
+  return list.length ? list : DEFAULT_CATS.map(name => ({ name, amount: 0, color: '' }));
+}
+function catNames() { return catList().map(c => c.name); }
+function catColor(name) {
+  if (!name || name === 'No category') return GRAY;
+  const list = catList(), i = list.findIndex(c => c.name === name);
+  return (i >= 0 && list[i].color) || COLORS[Math.max(0, i) % COLORS.length];
+}
+function freeColor() {
+  const used = new Set(catList().map(c => catColor(c.name).toUpperCase()));
+  return COLORS.find(c => !used.has(c.toUpperCase())) || COLORS[catList().length % COLORS.length];
+}
 
 function guess(text) {
   const t = text.trim().toLowerCase();
@@ -201,13 +215,7 @@ function render() {
   $('setBalance').hidden = !server || known;
 
   // category chips
-  const box = $('cats');
-  box.hidden = type === 'Income';
-  const want = catNames();
-  if (box.dataset.names !== want.join('|')) {
-    box.replaceChildren(...want.map(n => h('button', { type: 'button', 'data-cat': n, 'aria-pressed': 'false', onclick: () => { picked = picked === n ? '' : n; manual = true; paintChips(); } }, n)));
-    box.dataset.names = want.join('|');
-  }
+  $('cats').hidden = type === 'Income';
   paintChips();
 
   // suggestions for "what for"
@@ -223,19 +231,20 @@ function render() {
   let at = 0;
   cats.forEach((c, i) => {
     const len = (c.amount / total) * C, gap = cats.length > 1 ? Math.min(1.2, len / 3) : 0;
-    parts.push(svg('circle', { cx: 60, cy: 60, r: R, stroke: c.name === 'No category' ? '#9C8F94' : COLORS[i % COLORS.length], 'stroke-dasharray': Math.max(0, len - gap) + ' ' + (C - Math.max(0, len - gap)), 'stroke-dashoffset': -at }));
+    parts.push(svg('circle', { cx: 60, cy: 60, r: R, stroke: catColor(c.name), 'stroke-dasharray': Math.max(0, len - gap) + ' ' + (C - Math.max(0, len - gap)), 'stroke-dashoffset': -at }));
     at += len;
   });
   parts.push(svg('text', { x: 60, y: 65, 'text-anchor': 'middle' }, total ? compact(total) : '€0'));
   pie.replaceChildren(...parts);
   $('legend').replaceChildren(...(cats.length
-    ? cats.map((c, i) => h('li', {}, h('span', { class: 'dot', style: 'background:' + (c.name === 'No category' ? '#9C8F94' : COLORS[i % COLORS.length]) }), h('span', { class: 'n' }, c.name), h('span', { class: 'a' }, money(c.amount)), h('span', { class: 'p' }, Math.max(1, Math.round((c.amount / total) * 100)) + '%')))
+    ? cats.map((c, i) => h('li', {}, h('span', { class: 'dot', style: 'background:' + catColor(c.name) }), h('span', { class: 'n' }, c.name), h('span', { class: 'a' }, money(c.amount)), h('span', { class: 'p' }, Math.max(1, Math.round((c.amount / total) * 100)) + '%')))
     : [h('li', { class: 'empty' }, server ? 'Nothing spent yet this month' : 'Loading…')]));
 
   // latest rows
   const rows = v.tx.slice(0, 40);
   $('list').replaceChildren(...(rows.length ? rows.map(x => h('li', { class: x.busy ? 'busy' : null },
-    h('button', { type: 'button', onclick: () => removeEntry(x), 'aria-label': (x.pending ? 'Waiting to sync: ' : '') + x.name + ', ' + money(x.amount) + '. Tap to delete.' },
+    h('button', { type: 'button', onclick: () => openEdit(x), 'aria-label': (x.pending ? 'Waiting to sync: ' : '') + x.name + ', ' + money(x.amount) + '. Tap to edit.' },
+      h('span', { class: 'dot row-dot', style: 'background:' + (x.type === 'Income' ? 'var(--plus)' : catColor(x.category)) }),
       h('span', { class: 't' }, h('div', { class: 'n' }, x.name),
         h('div', { class: 's' }, x.pending ? h('span', { class: 'wait' }, 'Waiting · ') : null, dayLabel(x.date) + ' · ' + (x.type === 'Income' ? 'Money in' : x.category || 'No category'))),
       h('span', { class: 'a' + (x.type === 'Income' ? ' plus' : '') }, (x.type === 'Income' ? '+' : '') + money(x.amount)))))
@@ -250,8 +259,18 @@ function svg(tag, attrs, text) {
 }
 function compact(v) { return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'EUR', notation: v >= 10000 ? 'compact' : 'standard', maximumFractionDigits: 0 }).format(v); }
 
+function drawChips(box, selected, onPick, withNew) {
+  const want = catNames(), key = want.map(n => n + catColor(n)).join('|') + (withNew ? '+' : '');
+  if (box.dataset.key !== key) {
+    const kids = want.map(n => h('button', { type: 'button', 'data-cat': n, 'aria-pressed': 'false', onclick: () => onPick(n) }, h('span', { class: 'dot', style: 'background:' + catColor(n) }), n));
+    if (withNew) kids.push(h('button', { type: 'button', class: 'new-chip', onclick: openCats }, '+ New'));
+    box.replaceChildren(...kids);
+    box.dataset.key = key;
+  }
+  for (const b of box.querySelectorAll('[data-cat]')) b.setAttribute('aria-pressed', String(b.dataset.cat === selected));
+}
 function paintChips() {
-  for (const b of $('cats').children) b.setAttribute('aria-pressed', String(b.dataset.cat === picked));
+  drawChips($('cats'), picked, n => { picked = picked === n ? '' : n; manual = true; paintChips(); }, true);
 }
 
 function setType(t) {
@@ -286,6 +305,117 @@ function add(e) {
   flush();
 }
 
+// ---- editing an entry ----
+let editing = null, editType = 'Expense', editCat = '';
+function openEdit(x) {
+  editing = x;
+  editType = x.type === 'Income' ? 'Income' : 'Expense';
+  editCat = catNames().includes(x.category) ? x.category : '';
+  $('editAmount').value = (Math.round(x.amount * 100) / 100).toFixed(2);
+  $('editName').value = x.name;
+  $('editDate').value = /^\d{4}-\d{2}-\d{2}$/.test(x.date) ? x.date : today();
+  $('editNote').textContent = x.pending ? 'Waiting to sync' : '';
+  paintEdit();
+  $('editDlg').showModal();
+}
+function paintEdit() {
+  for (const b of $('editType').children) b.setAttribute('aria-pressed', String(b.dataset.type === editType));
+  $('editCats').hidden = editType === 'Income';
+  drawChips($('editCats'), editCat, n => { editCat = editCat === n ? '' : n; paintEdit(); }, false);
+}
+async function saveEdit(e) {
+  e.preventDefault();
+  const x = editing;
+  if (!x) return;
+  const amount = parseAmount($('editAmount').value);
+  if (!(amount > 0) || amount >= 10000000) { toast('Enter an amount'); $('editAmount').focus(); return; }
+  const next = {
+    date: /^\d{4}-\d{2}-\d{2}$/.test($('editDate').value) ? $('editDate').value : x.date,
+    name: $('editName').value.replace(/\s+/g, ' ').trim() || x.name,
+    category: editType === 'Income' ? '' : editCat,
+    type: editType,
+    amount,
+  };
+  if (x.pending) {
+    const q = queue.find(e => e.id === x.id);
+    $('editDlg').close();
+    if (!q) { toast('It just reached the sheet. Open it again to edit.'); render(); return; }
+    Object.assign(q, next);
+    saveQueue();
+    render();
+    toast('Saved “' + next.name + '”');
+    return;
+  }
+  const btn = $('editSave');
+  btn.disabled = true;
+  try {
+    apply(await call({ action: 'update', row: x.row, wasName: x.name, wasAmount: x.amount, ...next }));
+    $('editDlg').close();
+    toast('Saved “' + next.name + '”');
+  } catch (err) { toast(err.message); } finally { btn.disabled = false; render(); }
+}
+
+// ---- categories ----
+function icon(d) {
+  const el = svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+  el.append(svg('path', { d }));
+  return el;
+}
+function openCats() {
+  if ($('settings').open) $('settings').close();
+  $('newColor').value = freeColor();
+  drawCats();
+  $('catsDlg').showModal();
+}
+function drawCats() {
+  const list = catList(), real = !!server?.categories?.length;
+  $('catList').replaceChildren(...list.map((c, i) => {
+    const li = h('li', {});
+    const color = h('input', { type: 'color', value: catColor(c.name), 'aria-label': 'Colour of ' + c.name });
+    color.addEventListener('change', () => catOp({ op: 'color', name: c.name, color: color.value }, li));
+    const name = h('input', { type: 'text', value: c.name, maxlength: 40, 'aria-label': 'Name of ' + c.name, enterkeyhint: 'done', autocapitalize: 'sentences' });
+    name.addEventListener('change', () => {
+      const to = name.value.replace(/\s+/g, ' ').trim();
+      if (!to || to === c.name) { name.value = c.name; return; }
+      catOp({ op: 'rename', name: c.name, to }, li);
+    });
+    name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); name.blur(); } });
+    const up = h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Move ' + c.name + ' up', onclick: () => catOp({ op: 'move', name: c.name, by: -1 }, li) }, icon('M12 19V5M6 11l6-6 6 6'));
+    up.disabled = i === 0;
+    const del = h('button', { type: 'button', class: 'icon-btn del', 'aria-label': 'Remove ' + c.name, onclick: () => {
+      if (confirm('Remove “' + c.name + '”? Its entries move to No category.')) catOp({ op: 'remove', name: c.name }, li);
+    } }, icon('M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'));
+    del.disabled = list.length <= 1;
+    li.append(color, name, h('span', { class: 'a' }, real ? money(c.amount) : ''), up, del);
+    return li;
+  }));
+}
+async function catOp(body, li) {
+  if (!server) { toast('Connect to your sheet first'); return; }
+  if (li) li.classList.add('busy');
+  try {
+    // every colour shown now is saved with the change, so none moves when the list changes
+    const keep = Object.fromEntries(catList().map(c => [c.name, catColor(c.name)]));
+    apply(await call({ action: 'category', ...body, keep }));
+    for (const e of queue) {
+      if (e.category !== body.name) continue;
+      if (body.op === 'rename') e.category = body.to;
+      if (body.op === 'remove') e.category = '';
+    }
+    saveQueue();
+    toast(body.op === 'add' ? 'Added “' + body.name + '”' : body.op === 'remove' ? 'Removed “' + body.name + '”' : body.op === 'rename' ? 'Renamed to “' + body.to + '”' : body.op === 'color' ? 'Colour saved' : 'Moved');
+    return true;
+  } catch (err) {
+    toast(err.message);
+    return false;
+  } finally {
+    if (li) li.classList.remove('busy');
+    if (picked && !catNames().includes(picked)) picked = '';
+    drawCats();
+    render();
+  }
+}
+
 async function removeEntry(x) {
   if (x.pending) {
     if (!confirm('Remove “' + x.name + '” (' + money(x.amount) + ')? It has not reached the sheet yet.')) return;
@@ -299,7 +429,7 @@ async function removeEntry(x) {
   if (row) row.busy = true;
   render();
   try {
-    apply(await call({ action: 'delete', row: x.row, name: x.name, amount: x.amount }));
+    apply(await call({ action: 'delete', row: x.row, wasName: x.name, wasAmount: x.amount }));
     toast('Deleted “' + x.name + '”');
   } catch (err) {
     if (row) row.busy = false;
@@ -364,6 +494,27 @@ $('openSettings').addEventListener('click', () => {
   $('settings').showModal();
 });
 $('editBalance').addEventListener('click', openBalance);
+$('openCats').addEventListener('click', openCats);
+$('catsDone').addEventListener('click', () => $('catsDlg').close());
+$('catNew').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = $('newName').value.replace(/\s+/g, ' ').trim();
+  if (!name) { toast('Give the category a name'); $('newName').focus(); return; }
+  $('newAdd').disabled = true;
+  const ok = await catOp({ op: 'add', name, color: $('newColor').value });
+  $('newAdd').disabled = false;
+  if (ok) { $('newName').value = ''; $('newColor').value = freeColor(); }
+});
+$('editForm').addEventListener('submit', saveEdit);
+for (const b of $('editType').children) b.addEventListener('click', () => { editType = b.dataset.type; paintEdit(); });
+$('editCancel').addEventListener('click', () => $('editDlg').close());
+$('editDelete').addEventListener('click', async () => {
+  const x = editing;
+  if (!x) return;
+  $('editDlg').close();
+  await removeEntry(x);
+});
+$('editDlg').addEventListener('close', () => { editing = null; });
 $('changeUrl').addEventListener('click', () => {
   $('settings').close();
   $('url').value = store.get(KEY.url, '');

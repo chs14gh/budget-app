@@ -95,6 +95,7 @@
   <form method="dialog" class="sheet">
     <h2>Settings</h2>
     <a class="row-link" id="sheetLink" href="#" target="_blank" rel="noopener">Open the sheet</a>
+    <button type="button" class="row-link" id="openCats">Categories and colours</button>
     <button type="button" class="row-link" id="editBalance">Starting balance</button>
     <button type="button" class="row-link" id="changeUrl">Change the connection</button>
     <button type="button" class="row-link danger" id="disconnect">Disconnect this device</button>
@@ -112,6 +113,39 @@
       <button class="primary" type="submit" id="balanceSave">Save</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="editDlg">
+  <form class="sheet" id="editForm" novalidate autocomplete="off">
+    <div class="sheet-head"><h2>Edit entry</h2><span class="muted small-note" id="editNote"></span></div>
+    <div class="seg" id="editType" role="group" aria-label="Type">
+      <button type="button" data-type="Expense" aria-pressed="true">Spent</button>
+      <button type="button" data-type="Income" aria-pressed="false">Money in</button>
+    </div>
+    <label class="amount small-amount"><span class="cur" aria-hidden="true">€</span><input id="editAmount" type="text" inputmode="decimal" aria-label="Amount" placeholder="0.00"></label>
+    <input id="editName" class="field" type="text" aria-label="What for" maxlength="100" list="names" autocapitalize="sentences">
+    <div class="chips" id="editCats" role="group" aria-label="Category"></div>
+    <input id="editDate" class="field date" type="date" aria-label="Date">
+    <div class="foot edit-foot">
+      <button type="button" class="secondary danger-text" id="editDelete">Delete</button>
+      <span class="grow"></span>
+      <button type="button" class="secondary" id="editCancel">Cancel</button>
+      <button class="primary" type="submit" id="editSave">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="catsDlg">
+  <div class="sheet">
+    <div class="sheet-head"><h2>Categories</h2><button type="button" class="secondary small-btn" id="catsDone">Done</button></div>
+    <p class="muted">Tap a colour to change it. Renaming moves every entry with it; removing one puts its entries under No category.</p>
+    <ul class="cat-list" id="catList"></ul>
+    <form class="cat-new" id="catNew" novalidate autocomplete="off">
+      <input type="color" id="newColor" value="#3D8F7A" aria-label="Colour for the new category">
+      <input id="newName" class="field" type="text" placeholder="New category, e.g. Gym" maxlength="40" aria-label="New category name" autocapitalize="sentences">
+      <button class="primary" type="submit" id="newAdd">Add</button>
+    </form>
+  </div>
 </dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>

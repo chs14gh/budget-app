@@ -121,3 +121,34 @@ dialog::backdrop { background: rgba(0, 0, 0, .35); }
   #pie { width: 150px; height: 150px; align-self: center; margin-bottom: 8px; }
   .legend li { padding: 5px 0; }
 }
+
+.chips button .dot, .cat-list .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 5px; margin-right: 7px; vertical-align: 0; }
+.chips button[aria-pressed="true"] .dot { box-shadow: 0 0 0 2px var(--on-accent); }
+.chips .new-chip { background: none; border: 1px dashed var(--line); color: var(--accent); font-weight: 600; }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+.sheet-head h2 { margin: 0; }
+.small-note { margin: 0; font-size: 14px; }
+.small-btn { height: 36px; padding: 0 16px; font-size: 15px; }
+.sheet .date { width: 100%; margin-bottom: 4px; }
+.edit-foot { margin-top: 10px; gap: 8px; }
+.grow { flex: 1; }
+.danger-text { color: var(--danger); }
+.sheet .chips { margin: 10px 0; }
+.cat-list { list-style: none; margin: 0 0 12px; padding: 0; max-height: 46vh; overflow: auto; }
+.cat-list li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.cat-list li.busy { opacity: .4; pointer-events: none; }
+.cat-list input[type=text] { flex: 1; min-width: 0; height: 40px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 17px; padding: 0 4px; outline: none; border-radius: 8px; }
+.cat-list input[type=text]:focus { background: var(--bg); }
+.cat-list .a { color: var(--gray); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+input[type=color] { -webkit-appearance: none; appearance: none; width: 34px; height: 34px; border: 0; padding: 0; border-radius: 17px; background: none; flex: none; cursor: pointer; }
+input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+input[type=color]::-webkit-color-swatch { border: 2px solid var(--line); border-radius: 17px; }
+input[type=color]::-moz-color-swatch { border: 2px solid var(--line); border-radius: 17px; }
+.cat-list .icon-btn { width: 36px; height: 36px; }
+.cat-list .icon-btn svg { width: 18px; height: 18px; }
+.cat-list .icon-btn.del { color: var(--danger); }
+.cat-list .icon-btn:disabled { opacity: .25; }
+.cat-new { display: flex; gap: 8px; align-items: center; }
+.cat-new .field { flex: 1; min-width: 0; }
+.cat-new .primary { padding: 0 18px; }
+.list .row-dot { width: 10px; height: 10px; border-radius: 5px; flex: none; }
