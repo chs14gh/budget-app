@@ -78,7 +78,7 @@
   <h1>Connect your budget sheet</h1>
   <p class="muted">Do this once, on a computer. The app saves your entries straight into your Google Sheet.</p>
   <ol class="steps">
-    <li>Open your budget sheet, then <b>Extensions › Apps Script</b>.</li>
+    <li>Open your budget sheet, then <b>Extensions › Apps Script</b>. If that page will not load (it happens with several Google accounts signed in), make a new project at script.google.com and put your sheet's ID in <b>SHEET_ID</b> at the top of the script.</li>
     <li>Delete what is there and paste the script. <button type="button" class="small" id="copyScript">Copy script</button></li>
     <li><b>Deploy › New deployment</b>, type <b>Web app</b>. Execute as <b>Me</b>, who has access <b>Anyone</b>. Deploy and allow access.</li>
     <li>Copy the <b>Web app URL</b> and paste it below.</li>

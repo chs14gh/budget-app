@@ -1,11 +1,17 @@
 /**
  * Budget app backend.
  * Paste this whole file into your budget sheet: Extensions > Apps Script.
+ * (If that page does not open because several Google accounts are signed in, make a new project at
+ * script.google.com instead and fill in SHEET_ID below.)
  * Then Deploy > New deployment > Web app, Execute as: Me, Who has access: Anyone.
  * The app talks only to this script. It reads totals from the "Widget data" tab
  * and writes rows to the "Transactions" tab (Date, Description, Category, Type, Amount).
  */
 const TX = 'Transactions', SUMMARY = 'Summary', DATA = 'Widget data';
+// Leave empty when the script is opened from the sheet (Extensions > Apps Script).
+// For a standalone script, put the sheet's ID here: the long part of its address between /d/ and /edit.
+const SHEET_ID = '';
+const book_ = () => SpreadsheetApp.getActive() || SpreadsheetApp.openById(SHEET_ID);
 
 function doGet() {
   return reply_(function () { return state_(); });
@@ -54,12 +60,12 @@ function number_(v) {
 }
 
 function categories_() {
-  return SpreadsheetApp.getActive().getSheetByName(SUMMARY).getRange('A13:A20').getValues()
+  return book_().getSheetByName(SUMMARY).getRange('A13:A20').getValues()
     .map(function (r) { return String(r[0]).trim(); }).filter(String);
 }
 
 function state_() {
-  const ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone();
+  const ss = book_(), tz = ss.getSpreadsheetTimeZone();
   const data = ss.getSheetByName(DATA).getRange('A2:F30').getValues();
   const get = function (key) { const r = data.filter(function (r) { return r[0] === key; })[0]; return r ? r[1] : ''; };
   const sheet = ss.getSheetByName(TX), last = sheet.getLastRow();
@@ -97,7 +103,7 @@ function add_(b) {
   const category = type === 'Income' ? '' : (categories_().indexOf(b.category) >= 0 ? b.category : '');
   const serial = Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000 + 25569;
 
-  const sheet = SpreadsheetApp.getActive().getSheetByName(TX);
+  const sheet = book_().getSheetByName(TX);
   const last = Math.max(sheet.getLastRow(), 1);
   const values = sheet.getRange(1, 1, last, 5).getValues();
   let row = 1;
@@ -114,7 +120,7 @@ function add_(b) {
 }
 
 function remove_(b) {
-  const sheet = SpreadsheetApp.getActive().getSheetByName(TX), row = Number(b.row);
+  const sheet = book_().getSheetByName(TX), row = Number(b.row);
   if (!(row >= 2) || row > sheet.getLastRow()) throw new Error('That row is no longer there. Pull to refresh.');
   const r = sheet.getRange(row, 1, 1, 5).getValues()[0];
   const same = String(r[1]).replace(/^'/, '') === String(b.name).replace(/^'/, '') && Math.abs(number_(r[4]) - Number(b.amount)) < 0.005;
@@ -125,5 +131,5 @@ function remove_(b) {
 function balance_(b) {
   const v = Math.round(Number(b.value) * 100) / 100;
   if (!isFinite(v) || Math.abs(v) >= 100000000) throw new Error('The balance is not a number');
-  SpreadsheetApp.getActive().getSheetByName(SUMMARY).getRange('B4').setValue(v);
+  book_().getSheetByName(SUMMARY).getRange('B4').setValue(v);
 }
