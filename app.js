@@ -9,6 +9,39 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
   del(k) { try { localStorage.removeItem(k); } catch {} },
 };
+// The connection is the script's deployment id. It is kept in this browser and also in the page's own address
+// (after #, which never leaves the phone), so an icon added to the Home Screen keeps it even if storage is wiped.
+const SCRIPT = id => 'https://script.google.com/macros/s/' + id + '/exec';
+const idOf = url => (/^https:\/\/script\.google(?:usercontent)?\.com\/(?:a\/[^/]+\/)?macros\/s\/([A-Za-z0-9_-]{20,200})\/(?:exec|dev)/.exec(String(url || '').trim()) || [])[1] || '';
+function cookieId() { return (/(?:^|; )budget_c=([A-Za-z0-9_-]{20,200})/.exec(document.cookie) || [])[1] || ''; }
+function remember(id) {
+  if (!id) return;
+  store.set(KEY.url, SCRIPT(id));
+  try { document.cookie = 'budget_c=' + id + '; max-age=34560000; path=/; secure; samesite=strict'; } catch {}
+  if (location.hash !== '#c=' + id) history.replaceState(null, '', location.pathname + location.search + '#c=' + id);
+  linkManifest(id);
+}
+function forget() {
+  store.del(KEY.url);
+  try { document.cookie = 'budget_c=; max-age=0; path=/; secure; samesite=strict'; } catch {}
+  history.replaceState(null, '', location.pathname + location.search);
+  linkManifest('');
+}
+// The Home Screen icon opens the address in the manifest, so the manifest carries the connection too
+function linkManifest(id) {
+  const base = new URL('./', location.href).href;
+  const m = { name: 'Budget', short_name: 'Budget', description: 'Add spending and income to your Google Sheet budget.', start_url: base + (id ? '#c=' + id : ''), scope: base, display: 'standalone', background_color: '#F7F3F5', theme_color: '#930660',
+    icons: [{ src: base + 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: base + 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }, { src: base + 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }] };
+  const link = document.querySelector('link[rel=manifest]');
+  if (link) link.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(m));
+}
+(function restore() {
+  const fromHash = (/^#c=([A-Za-z0-9_-]{20,200})$/.exec(location.hash) || [])[1];
+  const stored = idOf(store.get(KEY.url, ''));
+  const id = fromHash || stored || cookieId();
+  if (id) remember(id);
+})();
+
 const DEFAULT_CATS = ['Rent', 'Groceries', 'Eating out', 'Transport', 'Bills and phone', 'Shopping', 'Leisure', 'Other'];
 const COLORS = ['#C2187A', '#F4A259', '#7B5EA7', '#3D8F7A', '#3D6FB6', '#E86A92', '#B5835A', '#8A7F85', '#5FB0C9'];
 // Words that name a category, so "coffee" lands in Eating out without a tap
@@ -442,11 +475,11 @@ async function connect(e) {
   const input = $('url'), err = $('setupError'), btn = $('connectBtn');
   const url = input.value.trim();
   err.textContent = '';
-  if (!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(url)) { err.textContent = 'Paste the Web app URL. It starts with https://script.google.com/macros/s/ and ends with /exec.'; return; }
+  if (!idOf(url)) { err.textContent = 'Paste the Web app URL. It starts with https://script.google.com/macros/s/ and ends with /exec.'; return; }
   btn.disabled = true; btn.textContent = 'Connecting…';
   try {
     const data = await call(null, url);
-    store.set(KEY.url, url);
+    remember(idOf(url));
     apply(data);
     lastError = '';
     input.value = '';
@@ -518,13 +551,14 @@ $('editDlg').addEventListener('close', () => { editing = null; });
 $('changeUrl').addEventListener('click', () => {
   $('settings').close();
   $('url').value = store.get(KEY.url, '');
-  store.del(KEY.url);
+  forget();
   render();
 });
 $('disconnect').addEventListener('click', () => {
   if (queue.length && !confirm(queue.length + ' entries have not reached the sheet yet and will be lost. Disconnect anyway?')) return;
   if (!queue.length && !confirm('Disconnect this device from your sheet?')) return;
-  ['url', 'state', 'queue'].forEach(k => store.del(KEY[k]));
+  forget();
+  ['state', 'queue'].forEach(k => store.del(KEY[k]));
   server = null; queue = [];
   $('settings').close();
   render();
