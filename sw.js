@@ -1,5 +1,5 @@
 // Offline shell: the app opens with no network and shows the last numbers. Pages come from the network first, so updates arrive at once.
-const CACHE = 'budget-v4';
+const CACHE = 'budget-v5';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png', 'apps-script/Code.gs'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

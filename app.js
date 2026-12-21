@@ -186,6 +186,8 @@ function model() {
 
 // Categories in the sheet's order. Each keeps its own colour: the one set in the app, else one from the palette by its place
 const GRAY = '#9C8F94';
+// Each month has its own pastel, January to December, the same as its tab in the sheet
+const PASTELS = ['#F9D5DC', '#FCE0C8', '#FFF0B3', '#E4F3C4', '#C8EED8', '#C6ECEE', '#CCE0F7', '#D9D5F6', '#E8D3F2', '#F6D1E4', '#F2DFCB', '#DCE5EC'];
 function catList() {
   const list = (server?.categories || []).filter(c => c.name && c.name !== 'No category');
   return list.length ? list : DEFAULT_CATS.map(name => ({ name, amount: 0, color: '' }));
@@ -230,6 +232,7 @@ function render() {
   const v = model();
   const m = /^(\d{4})-(\d{2})/.exec(v.ym);
   $('month').textContent = m ? new Date(+m[1], +m[2] - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : 'This month';
+  document.documentElement.style.setProperty('--month', PASTELS[(m ? +m[2] : new Date().getMonth() + 1) - 1]);
 
   const sync = $('sync');
   sync.classList.toggle('warn', !!lastError && !loading && !flushing);

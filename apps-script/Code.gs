@@ -14,7 +14,7 @@ const SHEET_ID = '';
 const book_ = () => SpreadsheetApp.getActive() || SpreadsheetApp.openById(SHEET_ID);
 
 function doGet() {
-  return reply_(function () { return state_(); });
+  return reply_(function () { months_(); return state_(); });
 }
 
 function doPost(e) {
@@ -30,6 +30,7 @@ function doPost(e) {
       else if (body.action === 'category') category_(body);
       else if (body.action !== 'read') throw new Error('Unknown action');
       SpreadsheetApp.flush();
+      months_();
     } finally {
       lock.releaseLock();
     }
@@ -94,6 +95,7 @@ function state_() {
     incomplete: number_(get('incomplete')),
     categories: data.filter(function (r) { return r[0] === 'cat' && r[1]; }).map(function (r) { return { name: String(r[1]), amount: number_(r[2]), color: /^#[0-9a-f]{6}$/i.test(String(r[3])) ? String(r[3]) : '' }; }),
     transactions: tx.slice(0, 80),
+    monthColor: PASTELS[Number(day_(get('month'), tz).slice(5, 7)) - 1] || '',
     sheetUrl: ss.getUrl(),
   };
 }
@@ -272,4 +274,60 @@ function write_(t, names, colors) {
   data.getRange(past, 3, 6, 2).setNumberFormat('0.00');
   data.getRange(txRow, 2, 20, 1).setNumberFormat('yyyy-mm-dd');
   data.getRange(txRow, 6, 20, 1).setNumberFormat('0.00');
+}
+
+// ---- one tab for each month, in its own pastel colour (January to December) ----
+const PASTELS = ['#F9D5DC', '#FCE0C8', '#FFF0B3', '#E4F3C4', '#C8EED8', '#C6ECEE', '#CCE0F7', '#D9D5F6', '#E8D3F2', '#F6D1E4', '#F2DFCB', '#DCE5EC'];
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+// Makes sure this month and every month with an entry has its tab. Cheap when they all exist
+function months_() {
+  const ss = book_(), tz = ss.getSpreadsheetTimeZone();
+  const want = {};
+  want[Utilities.formatDate(new Date(), tz, 'yyyy-MM')] = true;
+  const sheet = ss.getSheetByName(TX), last = sheet.getLastRow();
+  if (last >= 2) sheet.getRange(2, 1, last - 1, 1).getValues().forEach(function (r) { const d = day_(r[0], tz); if (/^\d{4}-\d{2}/.test(d)) want[d.slice(0, 7)] = true; });
+  Object.keys(want).forEach(function (ym) {
+    const y = +ym.slice(0, 4), m = +ym.slice(5, 7);
+    if (y > 1999 && y < 2200 && !ss.getSheetByName(MONTH_NAMES[m - 1] + ' ' + y)) {
+      try { monthTab_(ss, y, m); } catch (e) { if (!ss.getSheetByName(MONTH_NAMES[m - 1] + ' ' + y)) throw e; } // made at the same moment elsewhere
+    }
+  });
+}
+
+function monthTab_(ss, y, m) {
+  const name = MONTH_NAMES[m - 1] + ' ' + y, color = PASTELS[m - 1], key = y * 12 + m;
+  // newest month first, right after Transactions
+  const sheets = ss.getSheets(), txAt = sheets.findIndex(function (sh) { return sh.getName() === TX; });
+  let at = txAt + 1;
+  sheets.forEach(function (sh, i) {
+    const mm = /^(\w+) (\d{4})$/.exec(sh.getName()), k = mm && MONTH_NAMES.indexOf(mm[1]) >= 0 ? +mm[2] * 12 + MONTH_NAMES.indexOf(mm[1]) + 1 : 0;
+    if (k > key && i >= at) at = i + 1;
+  });
+  const sh = ss.insertSheet(name, at);
+  sh.setTabColor(color);
+  sh.setHiddenGridlines(true);
+  const from = Date.UTC(y, m - 1, 1) / 86400000 + 25569;
+  const inMonth = 'Transactions!A2:A>=$J$1,Transactions!A2:A<EDATE($J$1,1)';
+  sh.getRange('J1').setValue(from).setNumberFormat('dd/mm/yyyy');
+  sh.hideColumns(10);
+  sh.getRange('A1:H1').setBackground(color);
+  sh.getRange('A1').setValue(name).setFontSize(18).setFontWeight('bold').setFontColor('#2A1A22');
+  sh.setRowHeight(1, 40);
+  sh.getRange('A3:B5').setValues([
+    ['Spent', '=SUMIFS(Transactions!$E$2:$E,Transactions!$D$2:$D,"Expense",Transactions!$A$2:$A,">="&$J$1,Transactions!$A$2:$A,"<"&EDATE($J$1,1))'],
+    ['Money in', '=SUMIFS(Transactions!$E$2:$E,Transactions!$D$2:$D,"Income",Transactions!$A$2:$A,">="&$J$1,Transactions!$A$2:$A,"<"&EDATE($J$1,1))'],
+    ['Saved', '=B4-B3']]);
+  sh.getRange('A3:A5').setFontWeight('bold');
+  sh.getRange('B3:B5').setNumberFormat('€#,##0.00');
+  sh.getRange('G3:H3').setValues([['Category', 'Spent']]).setFontWeight('bold').setBackground(color);
+  sh.getRange('G4').setFormula('=IFERROR(QUERY(FILTER({IF(Transactions!C2:C="","No category",Transactions!C2:C),Transactions!E2:E},Transactions!D2:D="Expense",' + inMonth + '),"select Col1, sum(Col2) group by Col1 order by sum(Col2) desc label sum(Col2) \'\'",0),"Nothing spent yet")');
+  sh.getRange('H4:H30').setNumberFormat('€#,##0.00');
+  sh.getRange('A7:E7').setValues([['Date', 'Description', 'Category', 'Type', 'Amount']]).setFontWeight('bold').setBackground(color);
+  sh.getRange('A8').setFormula('=IFERROR(SORT(FILTER(Transactions!A2:E,' + inMonth + ',Transactions!E2:E<>""),1,FALSE),"No entries yet")');
+  sh.getRange('A8:A').setNumberFormat('dd/mm/yyyy');
+  sh.getRange('E8:E').setNumberFormat('€#,##0.00');
+  sh.setColumnWidth(1, 110); sh.setColumnWidth(2, 220); sh.setColumnWidth(3, 140); sh.setColumnWidth(6, 30); sh.setColumnWidth(7, 140); sh.setColumnWidth(8, 100);
+  sh.setFrozenRows(7);
+  return sh;
 }

@@ -160,3 +160,8 @@ input[type=color]::-moz-color-swatch { border: 2px solid var(--line); border-rad
 .month { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .top-actions { gap: 0; flex: none; }
 @media (max-width: 380px) { .sheet-btn span { display: none; } .sheet-btn { padding: 0 9px; } }
+.month { display: inline-block; max-width: 100%; background: var(--month, #F6D1E4); color: #2A1A22; padding: 3px 12px; border-radius: 12px; font-size: 20px; }
+.sync { padding-left: 4px; margin-top: 2px; }
+.month { font-size: 18px; padding: 3px 10px; }
+.sheet-btn { padding: 0 10px; }
+.top-actions .icon-btn { width: 40px; }
