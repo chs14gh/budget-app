@@ -152,3 +152,11 @@ input[type=color]::-moz-color-swatch { border: 2px solid var(--line); border-rad
 .cat-new .field { flex: 1; min-width: 0; }
 .cat-new .primary { padding: 0 18px; }
 .list .row-dot { width: 10px; height: 10px; border-radius: 5px; flex: none; }
+.sheet-btn { height: 36px; padding: 0 12px; border-radius: 18px; background: var(--chip); color: var(--ink); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; align-self: center; margin-right: 2px; }
+.sheet-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.sheet-btn:active { opacity: .7; }
+.top-actions { align-items: center; }
+.top > div:first-child { min-width: 0; }
+.month { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top-actions { gap: 0; flex: none; }
+@media (max-width: 380px) { .sheet-btn span { display: none; } .sheet-btn { padding: 0 9px; } }

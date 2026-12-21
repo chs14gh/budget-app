@@ -239,6 +239,9 @@ function render() {
     : server?.at ? 'Updated ' + new Date(server.at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
     : '';
   $('refresh').classList.toggle('spin', loading || flushing);
+  const sheetBtn = $('sheetBtn');
+  sheetBtn.hidden = !server?.sheetUrl;
+  if (server?.sheetUrl && sheetBtn.getAttribute('href') !== server.sheetUrl) sheetBtn.href = server.sheetUrl;
 
   const known = v.start !== null && v.start !== undefined;
   $('leftLabel').textContent = !server ? 'Loading your sheet…' : known ? (v.left < 0 ? 'Below zero' : 'Left in account') : 'Spent this month';
