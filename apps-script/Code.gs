@@ -265,4 +265,11 @@ function write_(t, names, colors) {
   if (data.getMaxRows() < need) data.insertRowsAfter(data.getMaxRows(), need - data.getMaxRows());
   data.getRange(start, 1, data.getMaxRows() - start + 1, 6).clearContent();
   data.getRange(start, 1, block.length, 6).setValues(block);
+  // plain numbers and yyyy-mm-dd dates, as the widget reads them
+  const past = start + n + 2, txRow = past + 7;
+  data.getRange(start, 3, n + 1, 1).setNumberFormat('0.00');
+  data.getRange(past, 2, 6, 1).setNumberFormat('yyyy-mm-dd');
+  data.getRange(past, 3, 6, 2).setNumberFormat('0.00');
+  data.getRange(txRow, 2, 20, 1).setNumberFormat('yyyy-mm-dd');
+  data.getRange(txRow, 6, 20, 1).setNumberFormat('0.00');
 }
